@@ -12,6 +12,7 @@ import {
   rateLimiter,
   Route,
   SecurityConfig,
+  ServiceUnavailableException,
   UnauthorizedException,
   ValidationException,
   Validator
@@ -194,24 +195,26 @@ export class AuthController extends Controller {
   @Patch({ path: "/update-account", middlewares: [isAuthenticated] })
   async updateProfile() {
     try {
-      const { data }: { data: User } = this.req.body
+      const { data }: { data?: Partial<User> } = this.req.body
       const user = this.req.user as User
       if (!user) throw new UnauthorizedException()
       if (data?.id && data.id !== user.id) throw new UnauthorizedException()
 
-      // Remove protected fields
-      const { role: _role, created_at: _created_at, password, ...updateData } = data
-
-      // Hash password if provided
-      const hashedPassword = password ? await this.bcrypt.hash(password, 10) : undefined
-
-      const finalData = {
-        ...updateData,
-        ...(hashedPassword && { password: hashedPassword }),
-        updated_at: new Date()
+      // Copy the allowed fields only, for the signed-in user: never save the request body itself (a client could set
+      // role, is_verified, email, or leave the id out and create a user)
+      const changes: Partial<User> = { id: user.id, updated_at: new Date() }
+      if (data?.username !== undefined) {
+        if (!Validator.isUsernameValid(data.username)) throw new ValidationException("Invalid username")
+        changes.username = data.username
+      }
+      if (data?.firstname !== undefined) changes.firstname = data.firstname
+      if (data?.lastname !== undefined) changes.lastname = data.lastname
+      if (data?.password) {
+        if (!Validator.isPasswordValid(data.password)) throw new ValidationException("Password is too weak")
+        changes.password = await this.bcrypt.hash(data.password, 10)
       }
 
-      if (user) await this.userRepository.save(finalData)
+      await this.userRepository.save(changes)
       return this.res.status(200).json({ message: "User updated successfully" })
     } catch (error) {
       this.next(error)
@@ -220,8 +223,8 @@ export class AuthController extends Controller {
 
   @Get({ path: "/refresh-token" })
   async refreshToken() {
+    const securityConfig = new SecurityConfig().getConfig()
     try {
-      const securityConfig = new SecurityConfig().getConfig()
       let refreshToken = this.req.cookies.RefreshToken
       if (!refreshToken) {
         const authHeader = this.req.headers.authorization
@@ -230,17 +233,15 @@ export class AuthController extends Controller {
         }
       }
 
-      AccessControl.checkRefreshTokenValid(refreshToken)
+      // Verified, its user loaded, and the app's checks applied (app.useAuthChecks: an ended session or a deleted
+      // account can't mint new access tokens). null: refused; a 503 (checks unavailable) goes to the error handler
+      const authentication = await AccessControl.authenticateRefreshToken(refreshToken, this.req)
+      if (!authentication) throw new UnauthorizedException("Invalid refresh token")
+      const { user, claims } = authentication
 
-      const decoded = await AccessControl.decodeToken(refreshToken)
-
-      if (!decoded || !decoded.id) throw new UnauthorizedException("Invalid refresh token")
-
-      const user = await this.userRepository.find(decoded.id)
-
-      if (!user) throw new UnauthorizedException("Invalid refresh token")
-
-      const token = await AccessControl.getNewToken(user)
+      // The new access token carries the refresh token's own claims (e.g. sessionId)
+      const { id: _id, iat: _iat, exp: _exp, ...appClaims } = claims
+      const token = await AccessControl.getNewToken(user, appClaims)
 
       this.res.cookie("Token", token, {
         sameSite: "Lax",
@@ -255,7 +256,9 @@ export class AuthController extends Controller {
       return this.res
         .status(200)
         .json({ message: "User authenticated in successfully", user: userWithoutPassword, token, refreshToken })
-    } catch (_refreshError) {
+    } catch (refreshError) {
+      // Checks unavailable (503): not a sign-out, the client keeps its session and retries
+      if (refreshError instanceof ServiceUnavailableException) return this.next(refreshError)
       return this.res.redirect(securityConfig.auth_routes.sign_out)
     }
   }

@@ -5,3 +5,7 @@ parameters:
   api_port: "%env(PORT)%"
   api_env: "%env(NODE_ENV)%"
   api_timezone: "%env(TZ)%"
+  # Which exported classes of src/services and src/repository are injected (the app and fixtures:load):
+  # "legacy" (default in 2.6): every exported class, with a deprecation warning for the implicit ones;
+  # "strict" (default in 3.0): classes named after their file, extending Service / Repository, or @Injectable()
+  # di_discovery: "legacy"

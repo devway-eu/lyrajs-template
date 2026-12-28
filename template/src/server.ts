@@ -20,6 +20,10 @@ const port = process.env.PORT ? parseInt(process.env.PORT) : 3333
 const app = createServer()
 
 // Server settings
+// Client IPs (req.ip, rate limits): the socket's address. Behind a proxy (nginx, a load balancer), trust it,
+// or every client shares the proxy's address and rate limit:
+// app.setSetting("trust proxy", 1)                  // one proxy hop, client IP from X-Forwarded-For
+// app.setSetting("client ip header", "x-real-ip")   // if the proxy sets X-Real-IP instead
 app.setSetting("trust proxy", false)
 app.setSetting("request max size", securityConfig.limits.request_max_size || "10mb")
 app.setSetting("ssr", {
@@ -32,13 +36,16 @@ app.setSetting("ssr", {
 app.register(bcrypt, "bcrypt")
 app.register(jwt, "jwt")
 
-// CORS middleware
+// CORS middleware: placed right before the built-in optionsHandler, so it answers preflights itself.
+// origin takes a list (or a function) for several front-ends; exposedHeaders lets browser code read them on
+// cross-origin answers (e.g. the wait on a 429)
 app.use(
   cors({
-    origin: `${process.env.CLIENT_APP_URL}`,
-    headers: "Content-Type, Access-Control-Allow-Origin, Access-Control-Allow-Headers",
+    origin: [`${process.env.CLIENT_APP_URL}`],
+    headers: "Content-Type, Authorization",
     methods: "GET, POST, PATCH, PUT, DELETE, OPTIONS",
-    credentials: true
+    credentials: true,
+    exposedHeaders: ["Retry-After", "X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"]
   })
 )
 

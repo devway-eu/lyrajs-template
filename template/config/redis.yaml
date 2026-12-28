@@ -3,3 +3,13 @@ redis:
   port: "%env(REDIS_PORT)%"
   user: "%env(REDIS_USER)%"
   password: "%env(REDIS_PASSWORD)%"
+  # Optional (an empty value is ignored):
+  # path: "%env(REDIS_SOCKET)%"   # Unix socket, replaces host / port
+  # db: 0                         # database index
+  # tls: true                     # TLS with default options (most managed Redis need it)
+  # Cache manager:
+  # cache_prefix: "lyra:cache:"   # every cache key is under it; clear() never goes outside it
+  # on_reconnect: "replay"        # after an outage: "replay" missed invalidations, "clear" the cache, or "none"
+  # replay_queue_size: 1000       # missed invalidations kept; beyond, the cache is cleared on reconnect
+  # command_timeout: 200          # ms per cache operation; past it a miss, and misses at once until Redis answers
+  #                               # again (one probe a second). 0: no limit

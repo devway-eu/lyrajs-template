@@ -42,22 +42,22 @@ export class UserController extends Controller {
   @Post({ path: "/" })
   async create() {
     try {
-      const { data }: { data: User } = this.req.body
+      const { data }: { data?: Partial<User> } = this.req.body
 
-      if (!data.email || !data.password || !data.firstname || !data.lastname || !data.username) {
-        new ValidationException("All fields are required.")
+      if (!data?.email || !data.password || !data.firstname || !data.lastname || !data.username) {
+        throw new ValidationException("All fields are required.")
       }
 
       if (!Validator.isUsernameValid(data.username)) {
-        new ValidationException("Username to short (min 2 characters, only alphabetical characters and underscores )")
+        throw new ValidationException("Username to short (min 2 characters, only alphabetical characters and underscores )")
       }
 
       if (!Validator.isEmailValid(data.email)) {
-        new ValidationException("Invalid email format.")
+        throw new ValidationException("Invalid email format.")
       }
 
       if (!Validator.isPasswordValid(data.password)) {
-        new ValidationException(
+        throw new ValidationException(
           "Password is to weak. I must be 10 characters long, including at least 1 lowercase, 1 uppercase, 1 number and 1 special character."
         )
       }
@@ -65,24 +65,19 @@ export class UserController extends Controller {
       const isEmailUsed = await this.userRepository.findOneBy({ email: data.email })
 
       if (isEmailUsed) {
-        throw new Error("Email already in use")
+        throw new ValidationException("Email already in use")
       }
 
-      if (!Validator.isPasswordValid(data.password)) {
-        throw new Error("Invalid password")
-      }
-
+      // Copy the allowed fields only: never save the request body itself (a client could set role, is_verified...)
       const user = new User()
-      const hashedPassword = await this.bcrypt.hash(data.password, 10)
-
       user.username = data.username
       user.firstname = data.firstname
       user.lastname = data.lastname
       user.email = data.email
-      user.password = hashedPassword
+      user.password = await this.bcrypt.hash(data.password, 10)
       user.role = "ROLE_USER"
 
-      await this.userRepository.save(data)
+      await this.userRepository.save(user)
       return this.res.status(201).json({ message: "User created successfully" })
     } catch (error) {
       return this.next(error)
@@ -92,19 +87,27 @@ export class UserController extends Controller {
   @Patch({ path: "/:user", resolve: { user: User } })
   async update(user: User) {
     try {
-      const { data }: { data: User } = this.req.body
+      const { data }: { data?: Partial<User> } = this.req.body
       if (!user) return this.res.status(404).json({ message: "User not found" })
-      if (!AccessControl.isOwner(this.req.user, user.id) && !AccessControl.hasRoleHigherThan(this.req.user, user.role))
-        throw new UnauthorizedException()
+      const canManage = AccessControl.hasRoleHigherThan(this.req.user, user.role)
+      if (!AccessControl.isOwner(this.req.user, user.id) && !canManage) throw new UnauthorizedException()
 
-      // Remove sensitive fields from data
-      const { password: _password, email: _email, role, ...updateData } = data
+      // Copy the allowed fields only: never save the request body itself (a client could set role, is_verified,
+      // id...). Email and password have their own flows (verification, current password).
+      const changes: Partial<User> = { id: user.id, updated_at: new Date() }
+      if (data?.username !== undefined) {
+        if (!Validator.isUsernameValid(data.username)) throw new ValidationException("Invalid username")
+        changes.username = data.username
+      }
+      if (data?.firstname !== undefined) changes.firstname = data.firstname
+      if (data?.lastname !== undefined) changes.lastname = data.lastname
 
-      // Keep role if user doesn't have higher privileges
-      const finalData = AccessControl.hasRoleHigherThan(this.req.user, user.role) ? updateData : { ...updateData, role }
+      // The role: only by a user whose role is higher than this user's, and never above its own
+      if (data?.role !== undefined && canManage && AccessControl.hasRole(this.req.user, data.role)) {
+        changes.role = data.role
+      }
 
-      finalData.updated_at = new Date()
-      await this.userRepository.save(finalData)
+      await this.userRepository.save(changes)
       return this.res.status(200).json({ message: "Users updated successfully" })
     } catch (error) {
       return this.next(error)

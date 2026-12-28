@@ -2,12 +2,12 @@
   "name": "lyrajs_api",
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "tsx watch --include \"src/**/*\" --include \"config/**/*\" src/server.ts",
     "start": "tsx src/server.ts",
     "maestro": "maestro"
   },
   "dependencies": {
-    "@lyra-js/core": "^2.5.1",
+    "@lyra-js/core": "^2.6.0",
     "bcrypt": "^6.0.0",
     "cors": "^2.8.5",
     "dotenv": "^16.5.0",
