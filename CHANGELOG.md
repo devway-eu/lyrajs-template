@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- `config/database.yaml`: commented `entity_dir` setting (`@lyra-js/core` 2.6.1, F30).
+
 ## [2.6.0] - 2026-12-28
 
 ### Security
