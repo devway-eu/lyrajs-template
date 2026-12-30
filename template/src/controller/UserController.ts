@@ -17,7 +17,7 @@ import { User } from "@entity/User"
 @Route({ path: "/user", middlewares: [isAuthenticated] })
 export class UserController extends Controller {
   @Get({ path: "/" })
-  async list(): Promise<void> {
+  async list() {
     try {
       const users = (await this.userRepository.findAll()).map((user: User) => {
         const { password: _password, ...userWithoutPassword } = user

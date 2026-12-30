@@ -4,6 +4,8 @@ database:
   user: "%env(DB_USER)%"
   password: "%env(DB_PASSWORD)%"
   name: "%env(DB_NAME)%"
+  # Connections the pool may open: a positive integer, 10 when empty (keep it under the server's max_connections)
+  pool_size: "%env(DB_POOL_SIZE)%"
   # Entity folder, imported once if a raw query needs its JSON columns before every entity was imported
   # (default src/entity; e.g. "dist/entity" for an app run from its build)
   # entity_dir: "src/entity"

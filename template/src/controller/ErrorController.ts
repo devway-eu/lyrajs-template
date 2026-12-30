@@ -1,4 +1,4 @@
-import { Controller, Get, HTTP_STATUS, Route } from "@lyra-js/core"
+import { Controller, Get, HTTP_STATUS, Response, Route } from "@lyra-js/core"
 
 /**
  * ErrorController - Handles HTTP error responses
@@ -6,7 +6,9 @@ import { Controller, Get, HTTP_STATUS, Route } from "@lyra-js/core"
  * This controller provides error handling routes that can be called by the error handler.
  * Each route can also be accessed directly for testing (e.g., GET /error/404?message=Custom+message)
  *
- * The errorHandler will redirect to these routes when errors occur.
+ * The errorHandler will redirect to these routes when errors occur, with the thrown error in this.req.error
+ * (e.g. `throw new HttpException("File size exceeds the limit", 403)` answers that message); requested directly,
+ * this.req.error is undefined and the default text is used.
  * You can customize these methods to render custom error pages or return custom JSON responses.
  */
 @Route({ path: "/error" })
@@ -16,10 +18,10 @@ export class ErrorController extends Controller {
    * Access: GET /error/404
    */
   @Get("/404")
-  handle404(): void {
+  handle404(): Response {
     return this.res.status(HTTP_STATUS.NOT_FOUND).json({
       error: "Not Found",
-      message: "The requested resource was not found",
+      message: this.req.error?.message ?? "The requested resource was not found",
       statusCode: HTTP_STATUS.NOT_FOUND,
       path: this.req.url
     })
@@ -36,9 +38,10 @@ export class ErrorController extends Controller {
    * Access: GET /error/500
    */
   @Get("/500")
-  handle500(): void {
+  handle500(): Response {
     return this.res.status(HTTP_STATUS.INTERNAL_SERVER_ERROR).json({
       error: "Internal Server Error",
+      // A fixed text: the thrown message can hold internal details (this.req.error has it, e.g. for a log)
       message: "An unexpected error occurred",
       statusCode: HTTP_STATUS.INTERNAL_SERVER_ERROR
     })
@@ -54,10 +57,10 @@ export class ErrorController extends Controller {
    * Access: GET /error/401
    */
   @Get("/401")
-  handle401(): void {
+  handle401(): Response {
     return this.res.status(HTTP_STATUS.UNAUTHORIZED).json({
       error: "Unauthorized",
-      message: "Authentication is required",
+      message: this.req.error?.message ?? "Authentication is required",
       statusCode: HTTP_STATUS.UNAUTHORIZED
     })
 
@@ -72,10 +75,10 @@ export class ErrorController extends Controller {
    * Access: GET /error/403
    */
   @Get("/403")
-  handle403(): void {
+  handle403(): Response {
     return this.res.status(HTTP_STATUS.FORBIDDEN).json({
       error: "Forbidden",
-      message: "You don't have permission to access this resource",
+      message: this.req.error?.message ?? "You don't have permission to access this resource",
       statusCode: HTTP_STATUS.FORBIDDEN
     })
 
@@ -90,10 +93,10 @@ export class ErrorController extends Controller {
    * Access: GET /error/400
    */
   @Get("/400")
-  handle400(): void {
+  handle400(): Response {
     return this.res.status(HTTP_STATUS.BAD_REQUEST).json({
       error: "Bad Request",
-      message: "The request was invalid",
+      message: this.req.error?.message ?? "The request was invalid",
       statusCode: HTTP_STATUS.BAD_REQUEST
     })
   }
@@ -103,10 +106,10 @@ export class ErrorController extends Controller {
    * Access: GET /error/409
    */
   @Get("/409")
-  handle409(): void {
+  handle409(): Response {
     return this.res.status(HTTP_STATUS.CONFLICT).json({
       error: "Conflict",
-      message: "The request conflicts with current state",
+      message: this.req.error?.message ?? "The request conflicts with current state",
       statusCode: HTTP_STATUS.CONFLICT
     })
   }
@@ -116,10 +119,10 @@ export class ErrorController extends Controller {
    * Access: GET /error/422
    */
   @Get("/422")
-  handle422(): void {
+  handle422(): Response {
     return this.res.status(HTTP_STATUS.UNPROCESSABLE_ENTITY).json({
       error: "Unprocessable Entity",
-      errors: "Validation failed",
+      errors: this.req.error?.message ?? "Validation failed",
       statusCode: HTTP_STATUS.UNPROCESSABLE_ENTITY
     })
   }

@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.6.2] - 2026-12-30
+
+### Added
+- `config/database.yaml`: `pool_size: "%env(DB_POOL_SIZE)%"`, and `DB_POOL_SIZE=10` in `.env.example`
+  (`@lyra-js/core` 2.6.2; 10 when empty).
+
+### Changed
+- `ErrorController`: the 4xx routes answer the thrown error's message (`this.req.error`, `@lyra-js/core` 2.6.2, I15),
+  their old text when requested directly; the 500 route keeps its fixed text.
+- `ErrorController`: the 7 routes are declared `: Response` (they return `this.res.status(...).json(...)`, which returns
+  the response since `@lyra-js/core` 2.6.2, I17: `: void` no longer type-checks). `UserController.list()` loses its
+  `Promise<void>` annotation, like the other methods. Projects made from an older template: same change in their
+  `ErrorController` when upgrading to `@lyra-js/core` 2.6.2.
+
+## [2.6.1] - 2026-12-29
+
 ### Added
 - `config/database.yaml`: commented `entity_dir` setting (`@lyra-js/core` 2.6.1, F30).
 
