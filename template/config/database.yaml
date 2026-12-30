@@ -6,6 +6,15 @@ database:
   name: "%env(DB_NAME)%"
   # Connections the pool may open: a positive integer, 10 when empty (keep it under the server's max_connections)
   pool_size: "%env(DB_POOL_SIZE)%"
+  # How the app reaches MySQL 8, whose default authentication (caching_sha2_password) needs a secure connection
+  # until the server has cached the password (after each restart). Use one of them (MariaDB doesn't need any):
+  # - the server's Unix socket when it runs on the same machine (host and port are then unused)
+  socket_path: "%env(DB_SOCKET_PATH)%"
+  # - TLS: true (certificate checked against the system's CAs), or { ca: "path/to/ca.pem", reject_unauthorized: true }
+  ssl: "%env(DB_SSL)%"
+  # - fetch the server's public key over a plain connection: true accepts that someone on the network path could
+  #   substitute it and recover the password (default false)
+  allow_public_key_retrieval: "%env(DB_ALLOW_PUBLIC_KEY_RETRIEVAL)%"
   # Entity folder, imported once if a raw query needs its JSON columns before every entity was imported
   # (default src/entity; e.g. "dist/entity" for an app run from its build)
   # entity_dir: "src/entity"

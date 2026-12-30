@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.7.0]
+
+### Added
+- `config/database.yaml`: `socket_path`, `ssl` and `allow_public_key_retrieval` (`@lyra-js/core` 2.7.0, F31), with
+  `DB_SOCKET_PATH`, `DB_SSL`, `DB_ALLOW_PUBLIC_KEY_RETRIEVAL` empty in `.env.example`: MySQL 8 needs one of them
+  (mysql2 3.26+ refuses its default authentication over plain TCP until the server has cached the password).
+
+### Changed
+- `@lyra-js/core` dependency `^2.7.0` (nodemailer 10, mysql2 3.27).
+
 ## [2.6.2] - 2026-12-30
 
 ### Added
